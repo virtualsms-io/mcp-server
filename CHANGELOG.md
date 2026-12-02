@@ -14,6 +14,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `examples/` directory with three runnable, copy-pasteable examples (balance check, end-to-end SMS verification, Claude Desktop config).
 - README sections: CI status badge, Demo / Screenshots, Production / Status, links to `SECURITY.md`, `CHANGELOG.md`, and `examples/`.
 
+## [1.4.0] - 2026-12-02
+
+### Added
+- `virtualsms_create_order` accepts optional `route` (`standard` or `priority`), `fallback` (`standard` or `none`) and `max_price`. Without them the request body is unchanged. The result shows the delivered `route`, `price`, and `requested_route` / `fell_back` when a route was asked for.
+- `virtualsms_get_price` shows the Priority price and availability next to the Standard price when Priority is offered.
+- `virtualsms_get_order`, `virtualsms_get_sms` and `virtualsms_list_orders` show `route`; `virtualsms_get_order` also shows `swap_allowed` on Priority orders.
+- `virtualsms_swap_number` accepts `accept_standard` and `standard_price` to switch a Priority order to Standard when no Priority replacement is available.
+
+### Changed
+- Route and price-limit refusals (`priority_not_enabled`, `priority_unavailable`, `price_above_max` and related codes) are shown with the server's own message and code instead of a generic status message.
+- `virtualsms_find_cheapest` states that its prices are Standard route prices.
+- Server instructions explain when to use Standard and when to use Priority.
+
 ## [1.3.3] - 2026-09-23
 
 ### Changed
