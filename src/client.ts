@@ -52,6 +52,64 @@ export interface Price {
   price_usd: number;
   currency: string;
   available: boolean;
+  // Priority route quote. `priority_price` is null and `priority_available`
+  // false when the server does not offer Priority for this caller, service
+  // and country (or does not send the keys at all).
+  priority_price: number | null;
+  priority_available: boolean;
+}
+
+/** Delivery route for an SMS verification order. Standard is the default. */
+export type OrderRoute = 'standard' | 'priority';
+
+/** What to do when Priority cannot be served: take Standard, or refuse. */
+export type OrderFallback = 'standard' | 'none';
+
+export interface CreateOrderOptions {
+  route?: OrderRoute;
+  fallback?: OrderFallback;
+  max_price?: number;
+}
+
+export interface SwapNumberOptions {
+  expected_phone?: string;
+  accept_standard?: boolean;
+  standard_price?: number;
+}
+
+/**
+ * Error codes the server attaches to route, price-limit and replacement
+ * refusals. When a response carries one of these, its own message is shown
+ * to the agent with the code, instead of a generic status-based message.
+ */
+export const ROUTE_ERROR_CODES = new Set([
+  'priority_not_enabled',
+  'priority_unavailable',
+  'price_above_max',
+  'no_numbers',
+  'invalid_route',
+  'invalid_fallback',
+  'invalid_max_price',
+  'no_priority_replacement',
+]);
+
+/** Builds the agent-facing message for a coded route/price refusal. */
+export function describeRouteError(code: string, data: Record<string, unknown>, message: string): string {
+  let out = `${message} (code: ${code})`;
+  if (code === 'price_above_max' && typeof data.price === 'number') {
+    out += ` Current price: ${data.price}.`;
+  }
+  if (code === 'no_priority_replacement') {
+    if (data.standard_available === true && typeof data.standard_price === 'number') {
+      out +=
+        ` A Standard number is available at ${data.standard_price}` +
+        (typeof data.credit === 'number' ? ` with a credit of ${data.credit}` : '') +
+        `. To take it, call swap_number again with accept_standard: true and standard_price: ${data.standard_price}.`;
+    } else {
+      out += ' No Standard replacement is available either.';
+    }
+  }
+  return out;
 }
 
 export interface CatalogCountry {
@@ -130,6 +188,15 @@ export interface Order {
     cancel_cooldown_seconds?: number;
     swap_cooldown_seconds?: number;
   };
+  // Route fields. `route` is the delivered route; `requested_route` and
+  // `fell_back` are present when the purchase asked for a route.
+  route?: string;
+  requested_route?: string;
+  fell_back?: boolean;
+  // Priority orders only: whether a free in-place replacement is allowed now.
+  swap_allowed?: boolean;
+  // Priority replacement only: a credit returned when switching to Standard.
+  credit?: number;
 }
 
 export interface CancelResult {
@@ -593,6 +660,13 @@ export class VirtualSMSClient implements IVirtualSMSClient {
         const method = (err.config?.method ?? 'get').toLowerCase();
         const isMutating = method !== 'get' && method !== 'head';
 
+        // Coded route/price refusals carry their own accurate message (and
+        // say whether anything was charged). Show it as-is, never replaced by
+        // the generic status text below.
+        if (data && typeof data.code === 'string' && ROUTE_ERROR_CODES.has(data.code)) {
+          throw new Error(describeRouteError(data.code, data, message));
+        }
+
         if (status === 401) {
           throw new Error('Invalid API key. Get one at https://virtualsms.io');
         } else if (status === 402) {
@@ -658,10 +732,18 @@ export class VirtualSMSClient implements IVirtualSMSClient {
     // NOTE: /api/v1/price returns NO availability field. Fail closed: a missing
     // field must never read as in-stock. Real stock comes from getCatalogCountries().
     const raw = res.data as Record<string, unknown>;
+    // Priority keys are present only when Priority is offered to this caller.
+    // A missing or non-numeric price is treated as Priority not available.
+    const priorityPrice =
+      typeof raw.priority_price === 'number' && Number.isFinite(raw.priority_price) && raw.priority_price > 0
+        ? raw.priority_price
+        : null;
     return {
       price_usd: Number(raw.price ?? raw.price_usd ?? 0),
       currency: String(raw.currency ?? 'USD'),
       available: Boolean(raw.available),
+      priority_price: priorityPrice,
+      priority_available: priorityPrice !== null && raw.priority_available === true,
     };
   }
 
@@ -743,9 +825,15 @@ export class VirtualSMSClient implements IVirtualSMSClient {
     };
   }
 
-  async createOrder(service: string, country: string): Promise<Order> {
+  async createOrder(service: string, country: string, options?: CreateOrderOptions): Promise<Order> {
     this.requireApiKey();
-    const res = await this.http.post('/api/v1/customer/purchase', { service, country });
+    // Only keys that are set are sent: a call without options posts exactly
+    // {service, country}, the same body as before routes existed.
+    const body: Record<string, unknown> = { service, country };
+    if (options?.route !== undefined) body.route = options.route;
+    if (options?.fallback !== undefined) body.fallback = options.fallback;
+    if (options?.max_price !== undefined) body.max_price = options.max_price;
+    const res = await this.http.post('/api/v1/customer/purchase', body);
     return res.data as Order;
   }
 
@@ -755,9 +843,16 @@ export class VirtualSMSClient implements IVirtualSMSClient {
     return res.data as Order;
   }
 
-  async swapNumber(orderId: string): Promise<Order> {
+  async swapNumber(orderId: string, options?: SwapNumberOptions): Promise<Order> {
     this.requireApiKey();
-    const res = await this.http.post(`/api/v1/customer/swap/${orderId}`);
+    const body: Record<string, unknown> = {};
+    if (options?.expected_phone !== undefined) body.expected_phone = options.expected_phone;
+    if (options?.accept_standard !== undefined) body.accept_standard = options.accept_standard;
+    if (options?.standard_price !== undefined) body.standard_price = options.standard_price;
+    // No options: post with no body, exactly as before.
+    const res = Object.keys(body).length > 0
+      ? await this.http.post(`/api/v1/customer/swap/${orderId}`, body)
+      : await this.http.post(`/api/v1/customer/swap/${orderId}`);
     return res.data as Order;
   }
 
@@ -793,6 +888,8 @@ export class VirtualSMSClient implements IVirtualSMSClient {
         status: String(o.status ?? ''),
         sms_code: o.sms_code ? String(o.sms_code) : undefined,
         sms_text: o.sms_text ? String(o.sms_text) : undefined,
+        route: typeof o.route === 'string' ? o.route : undefined,
+        swap_allowed: typeof o.swap_allowed === 'boolean' ? o.swap_allowed : undefined,
       })) as Order[];
     } catch (err) {
       // Endpoint may not exist yet. Return empty list gracefully
@@ -1280,9 +1377,9 @@ export interface IVirtualSMSClient {
     offset?: number;
   }): Promise<TransactionsPage>;
 
-  createOrder(service: string, country: string): Promise<Order>;
+  createOrder(service: string, country: string, options?: CreateOrderOptions): Promise<Order>;
   getOrder(orderId: string): Promise<Order>;
-  swapNumber(orderId: string): Promise<Order>;
+  swapNumber(orderId: string, options?: SwapNumberOptions): Promise<Order>;
   cancelOrder(orderId: string): Promise<CancelResult>;
   completeOrder(orderId: string): Promise<Order>;
   listOrders(status?: string): Promise<Order[]>;
