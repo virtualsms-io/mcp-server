@@ -21,4 +21,4 @@ Proxies: list the catalog, buy a proxy, and rotate it for a new IP when needed.
 
 Account: check your balance and transaction history before spending, especially before buying numbers, rentals, or proxies.
 
-Always check balance first. Standard is the cheapest route and the default. Use Priority (route: priority) when the code really matters or a Standard attempt for the same service already failed; it costs more, has a 10-minute window and free number replacement.`;
+Always check balance first. Standard is the default and the cheapest; its number waits up to 20 minutes for a code. Choose Priority (route: "priority") when the first attempt matters or a Standard attempt for the same service already failed. It has a higher success rate: it uses numbers with a proven record of receiving SMS and no recent problem history with that service. It costs more, waits up to 10 minutes for a code, and the number can be replaced free up to 3 times until a code arrives. If Priority is not available you get Standard at the Standard price; send fallback: "none" to get an error with no charge instead.`;
