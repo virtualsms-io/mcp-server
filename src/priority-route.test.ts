@@ -255,8 +255,8 @@ describe('Behaviour 4: route refusals reach the agent with the server message', 
 describe('Behaviour 5: instructions', () => {
   it('no longer tells agents to prefer the cheapest option, and explains Standard vs Priority', () => {
     expect(SERVER_INSTRUCTIONS).not.toContain('prefer the cheapest option');
-    expect(SERVER_INSTRUCTIONS).toContain('Standard is the cheapest route and the default.');
-    expect(SERVER_INSTRUCTIONS).toContain('route: priority');
+    expect(SERVER_INSTRUCTIONS).toContain('Standard is the default and the cheapest;');
+    expect(SERVER_INSTRUCTIONS).toContain('route: "priority"');
   });
 });
 

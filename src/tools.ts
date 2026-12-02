@@ -19,7 +19,7 @@ export const CreateOrderInput = z.object({
   service: z.string().describe('Service code (e.g. "telegram", "whatsapp", "google")'),
   country: z.string().describe('Country ISO code (e.g. "US", "GB", "RU")'),
   route: z.enum(['standard', 'priority']).optional()
-    .describe('Delivery route. "standard" (default) is the cheapest. "priority" is a higher-success route at a higher price.'),
+    .describe('Delivery route. "standard" (default) is the cheapest and waits up to 20 minutes for a code. "priority" costs more and has a higher success rate: proven numbers, a 10-minute window, and up to 3 free number replacements.'),
   fallback: z.enum(['standard', 'none']).optional()
     .describe('Only for route "priority": what to do if Priority cannot be served. "standard" (default) buys Standard at the Standard price; "none" refuses without charging.'),
   max_price: z.number().positive().optional()
@@ -652,7 +652,7 @@ export const TOOL_DEFINITIONS = [
         route: {
           type: 'string',
           enum: ['standard', 'priority'],
-          description: 'Delivery route. "standard" (default) is the cheapest. "priority" is a higher-success route at a higher price.',
+          description: 'Delivery route. "standard" (default) is the cheapest and waits up to 20 minutes for a code. "priority" costs more and has a higher success rate: proven numbers, a 10-minute window, and up to 3 free number replacements.',
         },
         fallback: {
           type: 'string',
