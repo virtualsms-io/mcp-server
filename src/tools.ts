@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import WebSocket from 'ws';
-import { type IVirtualSMSClient, type Rental } from './client.js';
+import {
+  type CreateOrderOptions,
+  type IVirtualSMSClient,
+  type Rental,
+  type SwapNumberOptions,
+} from './client.js';
 import { catalogStockBand, isCatalogInStock } from './stock.js';
 
 // ─── Input Schemas ───────────────────────────────────────────────────────────
@@ -13,6 +18,12 @@ export const GetPriceInput = z.object({
 export const CreateOrderInput = z.object({
   service: z.string().describe('Service code (e.g. "telegram", "whatsapp", "google")'),
   country: z.string().describe('Country ISO code (e.g. "US", "GB", "RU")'),
+  route: z.enum(['standard', 'priority']).optional()
+    .describe('Delivery route. "standard" (default) is the cheapest. "priority" is a higher-success route at a higher price.'),
+  fallback: z.enum(['standard', 'none']).optional()
+    .describe('Only for route "priority": what to do if Priority cannot be served. "standard" (default) buys Standard at the Standard price; "none" refuses without charging.'),
+  max_price: z.number().positive().optional()
+    .describe('Optional price ceiling in USD. The purchase is refused, without charge, if the price is above it.'),
 });
 
 export const GetSmsInput = z.object({
@@ -25,6 +36,10 @@ export const CancelOrderInput = z.object({
 
 export const SwapNumberInput = z.object({
   order_id: z.string().describe('Order ID to swap. Must be in waiting/created status with no SMS received'),
+  accept_standard: z.boolean().optional()
+    .describe('Priority orders only: set true to switch to a Standard number when no Priority replacement is available.'),
+  standard_price: z.number().positive().optional()
+    .describe('Priority orders only: the standard_price quoted by the previous swap refusal. Send it together with accept_standard: true.'),
 });
 
 export const WaitForSmsInput = z.object({
@@ -561,6 +576,8 @@ export const TOOL_DEFINITIONS = [
     title: 'Check Service Price',
     description:
       'Check the price and availability for a specific service + country combination. ' +
+      'price_usd is the Standard route price (the cheapest, and the default). ' +
+      'When Priority is offered, the result also shows priority_price_usd and priority_available. ' +
       'Always check price before buying to confirm availability.',
     inputSchema: {
       type: 'object' as const,
@@ -613,7 +630,12 @@ export const TOOL_DEFINITIONS = [
     title: 'Buy Virtual Number',
     description:
       'Purchase a virtual phone number for SMS verification. ' +
-      'Returns order_id and phone_number. ' +
+      'Returns order_id, phone_number, price and the delivered route. ' +
+      'Standard (the default) is the cheapest route. ' +
+      'Use route "priority" when the code really matters or a Standard attempt for the same service already failed. ' +
+      'Priority is a higher-success route at a higher price: a Priority number has a 10-minute window, and you can replace it free with swap_number up to 3 times (from 2 minutes after purchase, until a code arrives). ' +
+      'If Priority cannot be served you get Standard at the Standard price (fell_back: true), unless you set fallback "none". ' +
+      'max_price refuses any price above it, without charge. ' +
       'Codes typically arrive within ~10-60 seconds after purchase. ' +
       'Use get_sms to poll for the verification code, or use wait_for_sms to block until it arrives.',
     inputSchema: {
@@ -626,6 +648,21 @@ export const TOOL_DEFINITIONS = [
         country: {
           type: 'string',
           description: 'Country ISO code (e.g. "US", "GB", "RU")',
+        },
+        route: {
+          type: 'string',
+          enum: ['standard', 'priority'],
+          description: 'Delivery route. "standard" (default) is the cheapest. "priority" is a higher-success route at a higher price.',
+        },
+        fallback: {
+          type: 'string',
+          enum: ['standard', 'none'],
+          description: 'Only for route "priority": "standard" (default) buys Standard at the Standard price if Priority cannot be served; "none" refuses without charging.',
+        },
+        max_price: {
+          type: 'number',
+          exclusiveMinimum: 0,
+          description: 'Optional price ceiling in USD. The purchase is refused, without charge, if the price is above it.',
         },
       },
       required: ['service', 'country'],
@@ -729,8 +766,9 @@ export const TOOL_DEFINITIONS = [
     name: 'virtualsms_find_cheapest',
     title: 'Find Cheapest Countries',
     description:
-      'Find the cheapest countries for a given service, sorted by price. ' +
-      'Returns available countries with prices and stock levels so you can pick the best deal.',
+      'Find the cheapest countries for a given service, sorted by Standard price. ' +
+      'Returns available countries with Standard route prices and stock levels so you can pick the best deal. ' +
+      'Priority prices are not included; use get_price for a specific country.',
     inputSchema: {
       type: 'object' as const,
       properties: {
@@ -787,13 +825,25 @@ export const TOOL_DEFINITIONS = [
       'Use when the current number isn\'t receiving SMS. ' +
       '**Cooldown:** swap is only available 120 seconds after purchase. ' +
       'Check `swap_available_at` on the order before calling. ' +
-      'Calling earlier returns a `cooldown_active` error from this MCP server (no backend round-trip).',
+      'Calling earlier returns a `cooldown_active` error from this MCP server (no backend round-trip). ' +
+      '**Priority orders:** the number is replaced in place (same order_id), free, up to 3 times, until a code arrives; ' +
+      'get_order shows whether a free replacement is allowed now. If no Priority replacement is available, the error quotes a standard_price: ' +
+      'call again with accept_standard: true and that standard_price to switch to Standard and get the difference credited.',
     inputSchema: {
       type: 'object' as const,
       properties: {
         order_id: {
           type: 'string',
           description: 'Order ID to swap. Must be in waiting/created status with no SMS received',
+        },
+        accept_standard: {
+          type: 'boolean',
+          description: 'Priority orders only: set true to switch to a Standard number when no Priority replacement is available.',
+        },
+        standard_price: {
+          type: 'number',
+          exclusiveMinimum: 0,
+          description: 'Priority orders only: the standard_price quoted by the previous swap refusal. Send it with accept_standard: true.',
         },
       },
       required: ['order_id'],
@@ -1416,12 +1466,31 @@ export async function handleCheckPrice(
     // Keep checkPrice's fail-closed default (false) on catalog lookup error.
   }
 
+  // Priority is shown only when the server quotes it; otherwise the result
+  // carries the Standard price alone.
+  const priority = price.priority_price !== null
+    ? { priority_price_usd: price.priority_price, priority_available: price.priority_available }
+    : {};
+
   // Guard: if not in stock, don't pass through a misleading result
   if (!price.available) {
+    if (price.priority_available) {
+      return jsonResult({
+        available: false,
+        ...priority,
+        message: 'Standard is not available for this service/country, but Priority is (create_order with route "priority").',
+      });
+    }
     return jsonResult({ available: false, message: 'Service/country combination not available' });
   }
 
-  return jsonResult(price);
+  return jsonResult({
+    price_usd: price.price_usd,
+    currency: price.currency,
+    available: price.available,
+    route: 'standard',
+    ...priority,
+  });
 }
 
 export async function handleGetBalance(client: IVirtualSMSClient) {
@@ -1433,14 +1502,33 @@ export async function handleCreateOrder(
   client: IVirtualSMSClient,
   args: z.infer<typeof CreateOrderInput>
 ) {
-  const order = await client.createOrder(args.service, args.country);
-  return jsonResult({
+  const options: CreateOrderOptions = {};
+  if (args.route !== undefined) options.route = args.route;
+  if (args.fallback !== undefined) options.fallback = args.fallback;
+  if (args.max_price !== undefined) options.max_price = args.max_price;
+  const order = Object.keys(options).length > 0
+    ? await client.createOrder(args.service, args.country, options)
+    : await client.createOrder(args.service, args.country);
+
+  const route = order.route ?? 'standard';
+  const out: Record<string, unknown> = {
     order_id: order.order_id,
     phone_number: order.phone_number,
+    price: order.price,
+    route,
     expires_at: order.expires_at,
     status: order.status,
-    tip: 'Codes typically arrive within ~10-60 seconds. Use get_sms to poll for the code, or wait_for_sms to block until it arrives. cancel_order to refund.',
-  });
+  };
+  if (order.requested_route !== undefined) out.requested_route = order.requested_route;
+  if (order.fell_back !== undefined) out.fell_back = order.fell_back;
+  let tip = 'Codes typically arrive within ~10-60 seconds. Use get_sms to poll for the code, or wait_for_sms to block until it arrives. cancel_order to refund.';
+  if (route === 'priority') {
+    tip += ' This is a Priority number: it has a 10-minute window, and swap_number replaces it free (same order_id) up to 3 times, from 2 minutes after purchase until a code arrives.';
+  } else if (order.fell_back === true) {
+    tip += ' Priority could not be served, so this is a Standard number charged at the Standard price.';
+  }
+  out.tip = tip;
+  return jsonResult(out);
 }
 
 // Pull the most likely numeric verification code out of an SMS body.
@@ -1473,6 +1561,7 @@ export async function handleGetSms(
     status: order.status,
     phone_number: order.phone_number,
   };
+  if (order.route !== undefined) result.route = order.route;
   if (messages.length > 0) result.messages = messages;
   if (code) result.code = code;
   // Backward-compat aliases: older consumers read these.
@@ -1542,7 +1631,12 @@ export async function handleSwapNumber(
     // Lookup failed. Let the backend handle it.
   }
 
-  const result = await client.swapNumber(args.order_id);
+  const options: SwapNumberOptions = {};
+  if (args.accept_standard !== undefined) options.accept_standard = args.accept_standard;
+  if (args.standard_price !== undefined) options.standard_price = args.standard_price;
+  const result = Object.keys(options).length > 0
+    ? await client.swapNumber(args.order_id, options)
+    : await client.swapNumber(args.order_id);
   return jsonResult(result);
 }
 
@@ -1795,6 +1889,7 @@ export async function handleFindCheapest(
   if (top.length === 0) {
     return jsonResult({
       service: args.service,
+      route: 'standard',
       cheapest_options: [],
       total_available_countries: 0,
       message: `No countries available for service "${args.service}". Use search_services to verify the service code, or list_services to see all available services.`,
@@ -1803,6 +1898,8 @@ export async function handleFindCheapest(
 
   return jsonResult({
     service: args.service,
+    // Every price_usd here is the Standard route price.
+    route: 'standard',
     cheapest_options: top,
     total_available_countries: results.length,
   });
@@ -1876,6 +1973,7 @@ export async function handleActiveOrders(
       order_id: o.order_id,
       phone_number: o.phone_number,
       status: o.status,
+      route: o.route,
       sms_code: o.sms_code,
       sms_text: o.sms_text,
       expires_at: o.expires_at,
@@ -1908,6 +2006,8 @@ export async function handleGetOrder(
     created_at: order.created_at,
     expires_at: order.expires_at,
   };
+  if (order.route !== undefined) out.route = order.route;
+  if (order.swap_allowed !== undefined) out.swap_allowed = order.swap_allowed;
   if (messages.length > 0) out.messages = messages;
   if (code) {
     out.code = code;
