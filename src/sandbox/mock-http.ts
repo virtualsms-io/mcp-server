@@ -23,6 +23,7 @@ import type {
   Transaction,
   TransactionsPage,
   Order,
+  CreateOrderOptions,
   CancelResult,
   ProxyCatalogPoolType,
   ProxyListItem,
@@ -136,6 +137,9 @@ export class MockVirtualSMSClient implements IVirtualSMSClient {
       price_usd: price,
       currency: 'USD',
       available: known,
+      // The sandbox sells Standard only.
+      priority_price: null,
+      priority_available: false,
     };
   }
 
@@ -216,7 +220,7 @@ export class MockVirtualSMSClient implements IVirtualSMSClient {
 
   // ─── Orders ─────────────────────────────────────────────────────────────
 
-  async createOrder(service: string, country: string): Promise<Order> {
+  async createOrder(service: string, country: string, options?: CreateOrderOptions): Promise<Order> {
     this.orderSeq++;
     const orderId = `sandbox-order-${String(this.orderSeq).padStart(4, '0')}`;
     const phoneNumber = `+1555${String(1000000 + this.orderSeq).slice(-7)}`;
@@ -234,6 +238,11 @@ export class MockVirtualSMSClient implements IVirtualSMSClient {
       status: 'waiting',
       cancel_available_at: new Date(now + 120 * 1000).toISOString(),
       swap_available_at: new Date(now + 120 * 1000).toISOString(),
+      // The sandbox sells Standard only: a Priority request falls back.
+      route: 'standard',
+      ...(options?.route !== undefined
+        ? { requested_route: options.route, fell_back: options.route === 'priority' }
+        : {}),
       _createdAtMs: now,
       // Fake SMS "arrives" ~3s after purchase, fast enough for a demo/test
       // flow, but still exercises the wait/poll path.
