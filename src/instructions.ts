@@ -21,4 +21,4 @@ Proxies: list the catalog, buy a proxy, and rotate it for a new IP when needed.
 
 Account: check your balance and transaction history before spending, especially before buying numbers, rentals, or proxies.
 
-Always check balance first and prefer the cheapest option that matches your requirements.`;
+Always check balance first. Standard is the cheapest route and the default. Use Priority (route: priority) when the code really matters or a Standard attempt for the same service already failed; it costs more, has a 10-minute window and free number replacement.`;
