@@ -161,7 +161,7 @@ describe('sandbox integration — every registered tool, driven via real tools/l
     const rentalIdB = structured(created2).rental_id as string;
     expect(rentalIdB).toBeTruthy();
 
-    // Gated off the default surface behind VIRTUALSMS_ENABLE_RELEASE (VSMS-486);
+    // Gated off the default surface behind VIRTUALSMS_ENABLE_RELEASE;
     // reachable here only because this suite sets that flag at module load.
     await call('virtualsms_release_rental', { rental_id: rentalIdB });
   });

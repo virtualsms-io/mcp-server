@@ -125,7 +125,7 @@ const ENABLE_SESSIONS = /^(1|true|yes)$/i.test(process.env.VIRTUALSMS_ENABLE_SES
 
 // release_rental is gated behind this flag, default OFF, pending an unmade
 // refund-pricing decision (10% fee + store-credit payout are undocumented and
-// unsettled). Same semantics as ENABLE_SESSIONS. See VSMS-486.
+// unsettled). Same semantics as ENABLE_SESSIONS.
 const ENABLE_RELEASE = /^(1|true|yes)$/i.test(process.env.VIRTUALSMS_ENABLE_RELEASE ?? '');
 
 // Sandbox mode (VIRTUALSMS_SANDBOX=1): zero-key, in-memory mock. Same flag

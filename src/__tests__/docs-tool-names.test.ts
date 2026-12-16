@@ -212,7 +212,7 @@ describe('wire strings: nothing the server serves may name a dead tool', () => {
   // The default payload: two independent flags gate tools off the default
   // surface. VIRTUALSMS_ENABLE_SESSIONS holds back 3 session-drive tools;
   // VIRTUALSMS_ENABLE_RELEASE holds back release_rental pending an unmade
-  // refund-pricing decision (VSMS-486). A default client sees 40 of the 44.
+  // refund-pricing decision. A default client sees 40 of the 44.
   const served = getToolDefinitions(false, false);
 
   it('tools/list serves the expected 40 tools by default', () => {
@@ -240,7 +240,7 @@ describe('wire strings: nothing the server serves may name a dead tool', () => {
     // installed client, and the docs+wire sweep must go with it.
     //
     // virtualsms_release_rental is absent: it is gated off the default surface
-    // behind VIRTUALSMS_ENABLE_RELEASE (VSMS-486). It never shipped to npm
+    // behind VIRTUALSMS_ENABLE_RELEASE. It never shipped to npm
     // (verified absent from the published v1.2.3 tarball), so withholding it
     // breaks no installed client. Restore this entry when the gate opens.
     expect(served.map((t) => t.name).sort()).toEqual(

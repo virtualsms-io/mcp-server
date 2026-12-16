@@ -514,13 +514,13 @@ You do not have to take that on faith. `check_number` runs a carrier and line-ty
 
 ## Alternatives and comparisons
 
-Developers searching for `provider mcp`, `sms-activate mcp`, `5sim mcp`, `daisysms mcp` or `smspool mcp` are usually asking one question: which SMS verification provider can an AI agent drive natively? This section answers that without a scoreboard.
+Developers searching for `sms-activate mcp`, `5sim mcp`, `daisysms mcp` or `smspool mcp` are usually asking one question: which SMS verification provider can an AI agent drive natively? This section answers that without a scoreboard.
 
 **VirtualSMS** publishes this MCP server, so any MCP client calls it directly with no wrapper code: 40 tools, 2500+ services, 145+ countries, from $0.05 per code, on real physical SIM cards, plus number rentals and matching-country proxies from the same balance.
 
 **SMS-Activate** shut down in December 2025. If your integration pointed there, it is gone, and the migration is a new API key and a new base URL rather than a rewrite: the shape of the job, buy a number then read the code, is the same here.
 
-**provider**, **5SIM**, **DaisySMS** and **SMSPool** are all active SMS verification providers, each with its own API, pricing, coverage and terms. Check their current documentation for what they offer today.
+**5SIM**, **DaisySMS** and **SMSPool** are all active SMS verification providers, each with its own API, pricing, coverage and terms. Check their current documentation for what they offer today.
 
 We deliberately do not publish a comparison table of competitors' prices, service counts or coverage. Those numbers move week to week, we have no privileged view into anyone else's inventory, and a stale table dressed up as research is worse than no table at all. The VirtualSMS numbers above are ours and we stand behind them. Compare them against whatever you are using now.
 

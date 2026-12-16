@@ -278,7 +278,7 @@ export interface ProxyTargetingResult {
   country_code: string;
   // true when city/state/zip/asn targeting was requested on a non-premium
   // pool. The sub-country refinement burns the customer's own funded GB
-  // 2x faster (see Vault/Operations/proxy-system.md §2). Free on
+  // 2x faster. Free on
   // residential_premium.
   premium_2x: boolean;
 }
@@ -340,7 +340,7 @@ export interface NavigateSessionResult {
 }
 
 // ─── Rentals ────────────────────────────────────────────────────────────────
-// Two rental tiers, reflected generically (no supplier names):
+// Two rental tiers:
 //   "full_access": local SIM inventory, full SMS access across any service.
 //   "platform":    sourced via our global supplier network, locked to ONE
 //                    chosen service per number.
@@ -473,8 +473,7 @@ export interface NumberCheckResult {
 // Internal ISO-3166 alpha-2 → platform-network numeric country ID map.
 // Required only by the platform-tier create call (the backend's create
 // endpoint takes a numeric ID; every other rentals endpoint resolves
-// country_code server-side). Server-side only in the sense that these IDs
-// carry no product/supplier meaning on their own. This is the same mapping
+// country_code server-side). This is the same mapping
 // already shipped in the customer-facing frontend bundle for the same
 // purpose. Not every ISO code the platform lists is rental-capable; an
 // unmapped code means that country isn't available for platform-tier rentals.
@@ -993,7 +992,7 @@ export class VirtualSMSClient implements IVirtualSMSClient {
 
   /**
    * SetTargeting updates the sub-user's DEFAULT geo-targeting via the
-   * reseller API (persisted server-side, applies to future connections that
+   * API (persisted server-side, applies to future connections that
    * don't override it). Country-only is free; cities/asns bill the
    * customer's own funded GB at 2x on non-premium pools (backend response
    * carries premium_2x so the caller can warn). Matches
@@ -1078,11 +1077,9 @@ export class VirtualSMSClient implements IVirtualSMSClient {
 
   /**
    * generateProxyEndpoint composes ready-to-use connection string(s). No
-   * backend call. Mirrors the frontend's ProxyEndpointGenerator
-   * (frontend/src/components/my-numbers-v2/ProxyEndpointGenerator.tsx)
-   * buildUsername()/buildEndpoint() exactly: targeting is encoded in the
-   * username at connection time per the per-connection convention in
-   * Vault/Operations/proxy-system.md §2: one credential serves every
+   * backend call. Matches the dashboard's proxy endpoint generator
+   * exactly: targeting is encoded in the username at connection time,
+   * so one credential serves every
    * country/refinement, nothing is purchased or persisted here. Looks up
    * the proxy's login/password/host/port via listProxies() first.
    */
@@ -1210,8 +1207,7 @@ export class VirtualSMSClient implements IVirtualSMSClient {
       },
     });
     const raw: Array<Record<string, unknown>> = Array.isArray(res.data) ? res.data : [];
-    // Explicit field allowlist: the backend response includes an internal
-    // supplier-code field we never forward (see HARD RULE 5 in this repo).
+    // Explicit field allowlist: returns only the documented fields.
     return raw.map((s) => ({
       service_id: String(s.service_id ?? ''),
       service_name: String(s.service_name ?? ''),
@@ -1325,7 +1321,7 @@ export class VirtualSMSClient implements IVirtualSMSClient {
    * 2h minimum hold. Not "pro-rated": the backend pays
    * price - MAX(timeValue, servicesBurnedValue) - 10% of price, as store credit
    * rather than cash. Gated off the default tool surface behind
-   * VIRTUALSMS_ENABLE_RELEASE pending a refund-strategy call (VSMS-486).
+   * VIRTUALSMS_ENABLE_RELEASE pending a refund-strategy decision.
    */
   async releaseRental(rentalId: string): Promise<RentalActionResult> {
     this.requireApiKey();

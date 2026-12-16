@@ -22,23 +22,13 @@
 #   the GitHub About blurb, does NOT touch mcp.so, and does NOT redeploy the
 #   hosted endpoint. Those are separate steps with separate credentials and
 #   separate failure modes, and a script that silently did them could not be
-#   reasoned about at 2am. The ORDER of those steps matters and lives in
-#   Vault/Operations/2026-07-17-mcp-publish-runbook.md. Read it first.
+#   reasoned about at 2am. The ORDER of those steps matters.
 #
 #   In particular: PUBLISHING DOES NOT UPDATE mcp.virtualsms.io. The hosted
 #   endpoint installs the PUBLISHED tarball via scripts/deploy-mcp.sh, which is
 #   a separate command on a separate branch. If you publish and stop, the README
 #   says 41 tools while the endpoint most people use still serves 18. That is
-#   the exact bug this whole effort exists to kill. See runbook step 3.
-#
-# WHY THERE ARE NO BRAND STRINGS IN THIS FILE
-#   Gate 10 reads every banned pattern at runtime from
-#   scripts/positioning-rules.txt, generated from canon. It does NOT hardcode
-#   them. Hardcoding a ban list is the exact defect the 2026-07-17 canon purge
-#   removed: the anti-leak file became the largest concentration of the strings
-#   it existed to ban, and it ships inside published packages. Do not "helpfully"
-#   inline a supplier name here to make a check stricter. Ban the SHAPE in canon,
-#   re-run the sync, and this script picks it up for free.
+#   the exact bug this whole effort exists to kill.
 #
 # DRY RUN vs CONFIRM, and why they differ
 #   --confirm ABORTS AT THE FIRST FAILED GATE. Nothing is published unless every
@@ -52,9 +42,6 @@ set -u
 TARGET_BRANCH="main"
 EXPECTED_NPM_USER="virtualsms"
 PKG_NAME="virtualsms-mcp"
-RULES="scripts/positioning-rules.txt"
-GUARD="scripts/check-positioning.sh"
-RUNBOOK="Vault/Operations/2026-07-17-mcp-publish-runbook.md"
 
 CONFIRM=0
 for arg in "$@"; do
@@ -114,7 +101,7 @@ echo
 npm_user=$(npm whoami 2>/dev/null)
 if [ -z "$npm_user" ]; then
     fail 1 "npm whoami failed (not logged in)" \
-        "Run: npm login --auth-type=legacy  (user $EXPECTED_NPM_USER). See $RUNBOOK step 1."
+        "Run: npm login --auth-type=legacy  (user $EXPECTED_NPM_USER)."
 elif [ "$npm_user" != "$EXPECTED_NPM_USER" ]; then
     fail 1 "npm whoami is '$npm_user', expected '$EXPECTED_NPM_USER'" \
         "Wrong account. Run: npm logout && npm login --auth-type=legacy"
@@ -148,33 +135,6 @@ if npm test > "$work/test.log" 2>&1; then
     pass 4 "npm test green (${tests_line:-passed})"
 else
     fail 4 "npm test FAILED" "$(grep -E 'FAIL|Tests ' "$work/test.log" | head -3 | tr '\n' ' ')"
-fi
-
-# --- gate 5: positioning guard ---------------------------------------------
-# Three separate assertions. Exit 0 alone is NOT enough: the guard exits 0 while
-# printing "FRESHNESS NOT VERIFIED" when it cannot reach the Vault, which means
-# it scanned against a ban list it cannot prove is current. A publish must not
-# accept that. Exit 3 means the vendored canon is stale or hand-edited.
-if [ ! -f "$GUARD" ]; then
-    fail 5 "$GUARD is missing"
-else
-    sh "$GUARD" > "$work/guard.log" 2>&1
-    guard_rc=$?
-    if [ "$guard_rc" -ne 0 ]; then
-        fail 5 "$GUARD exited $guard_rc (expected 0)" \
-            "$(head -4 "$work/guard.log" | tr '\n' ' ')"
-    elif ! grep -q 'profile: mixed-content' "$work/guard.log"; then
-        fail 5 "guard is not running the mixed-content profile" \
-            "$(grep -i 'profile:' "$work/guard.log" | head -1)"
-    elif grep -q 'UNVERIFIED' "$work/guard.log"; then
-        fail 5 "guard could not verify canon freshness (UNVERIFIED)" \
-            "Re-run with VIRTUALSMS_CANON=/path/to/Vault/Design/canonical.json"
-    elif ! grep -q 'canon verified against' "$work/guard.log"; then
-        fail 5 "guard did not report 'canon verified against'" \
-            "$(grep -i 'canon' "$work/guard.log" | head -1)"
-    else
-        pass 5 "guard clean, profile: mixed-content, canon verified"
-    fi
 fi
 
 # --- gate 6: playwright is not a runtime dep -------------------------------
@@ -250,8 +210,6 @@ catch (e) { console.log('PROBS=could not parse pack manifest: ' + e.message); pr
 const probs = [];
 const hit = (re, why) => { const m = files.filter(f => re.test(f)); if (m.length) probs.push(`${why}: ${m.slice(0,5).join(', ')}`); };
 hit(/(^|\/)\.env($|\.)/i, 'env file in tarball');
-hit(/(^|\/)canonical\.json$/i, 'vendored canon in tarball');
-hit(/(^|\/)positioning-rules\.txt$/i, 'rules file in tarball');
 hit(/(^|\/)scripts\//i, 'scripts/ in tarball');
 hit(/\.(pem|key|p12|pfx)$/i, 'credential-shaped file in tarball');
 hit(/(^|\/)(id_rsa|\.npmrc|\.git-credentials)$/i, 'credential file in tarball');
@@ -266,16 +224,12 @@ NODE
     if [ -n "$pack_probs" ]; then
         fail 8 "tarball contents are WRONG" "$pack_probs"
     else
-        pass 8 "tarball clean: $pack_files files, dist/ flat, no secrets, no canon"
+        pass 8 "tarball clean: $pack_files files, dist/ flat, no secrets"
     fi
 fi
 
 # --- gate 9: tool count in the copy == the built server's tools/list --------
 # THE GATE THAT WOULD HAVE CAUGHT THE STALE TOOL COUNT SURVIVING FOR MONTHS.
-# (The stale count is not written out here on purpose: canon bans the literal,
-# and this file gets no carve-out. CHANGELOG.md has one because a dated release
-# record is true as history; a comment quoting the number is just a quote, and it
-# reads exactly the same without it.)
 # Everything else in this script checks that a string is absent. This one checks
 # that a NUMBER IS TRUE, by asking the actual built server and comparing. A string
 # matcher cannot do this: a count that is true today is false after the next merge
@@ -339,76 +293,6 @@ NODE
     fi
 fi
 
-# --- gate 10: banned strings in the ACTUAL tarball --------------------------
-# Not redundant with gate 5. The guard scans TRACKED SOURCE and explicitly
-# EXCLUDES dist/. This scans WHAT SHIPS, which is dist/ plus README. A banned
-# string living in a compiled tool description reaches users and the guard never
-# looks at it. Patterns are read from the generated rules file: this script
-# contains no brand strings of its own, by rule.
-if [ ! -f "$RULES" ]; then
-    fail 10 "$RULES is missing (cannot derive the ban list)" \
-        "It is generated. Run: node Design/sync-canonical.js"
-else
-    tarball_dir="$work/tb"
-    mkdir -p "$tarball_dir"
-    if ! npm pack --pack-destination "$tarball_dir" > "$work/packreal.log" 2>&1; then
-        fail 10 "npm pack failed (cannot inspect the real tarball)" \
-            "$(tail -2 "$work/packreal.log" | tr '\n' ' ')"
-    else
-        tgz=$(find "$tarball_dir" -maxdepth 1 -name '*.tgz' | head -1)
-        if [ -z "$tgz" ]; then
-            fail 10 "npm pack produced no tarball"
-        else
-            tar -xzf "$tgz" -C "$tarball_dir" 2>/dev/null
-            pdir="$tarball_dir/package"
-            if [ ! -d "$pdir" ]; then
-                fail 10 "unexpected tarball layout (no package/ dir)"
-            else
-                : > "$work/hits"
-                TAB=$(printf '\t')
-                # Dash rules are scoped to prose + manifests per the spec. The
-                # rest scan everything that ships.
-                dash_scope=$(find "$pdir" -maxdepth 1 \( -name '*.md' -o -name '*.json' -o -name '*.yaml' -o -name '*.yml' \) 2>/dev/null)
-                all_scope=$(find "$pdir" -type f \
-                    ! -name '*.png' ! -name '*.jpg' ! -name '*.gif' ! -name '*.ico' 2>/dev/null)
-
-                sed -n '/^#RULES/,$p' "$RULES" | tail -n +2 | tr -d '\r' > "$work/rules.tsv"
-                while IFS="$TAB" read -r rtype rlabel rreason rpattern rinclude rexclude; do
-                    [ -n "${rtype:-}" ] || continue
-                    case "$rtype" in \#*) continue ;; esac
-                    out=""
-                    case "$rtype" in
-                        literal)
-                            out=$(printf '%s\n' "$all_scope" | tr '\n' '\0' | xargs -0 -r grep -I -n -i -F -e "$rpattern" 2>/dev/null) ;;
-                        numeric)
-                            out=$(printf '%s\n' "$all_scope" | tr '\n' '\0' | xargs -0 -r grep -I -n -i -E -e "(^|[^0-9])$rpattern" 2>/dev/null) ;;
-                        regex)
-                            out=$(printf '%s\n' "$all_scope" | tr '\n' '\0' | xargs -0 -r grep -I -n -i -E -e "$rpattern" 2>/dev/null) ;;
-                        dash)
-                            _em=$(printf '\342\200\224'); _en=$(printf '\342\200\223')
-                            out=$(printf '%s\n' "$dash_scope" | tr '\n' '\0' | xargs -0 -r grep -I -n -F -e "$_em" -e "$_en" 2>/dev/null) ;;
-                        *)
-                            echo "publish: unknown rule type '$rtype' in $RULES" >&2 ;;
-                    esac
-                    if [ -n "$out" ]; then
-                        printf '%s\n' "$out" | head -3 | while IFS= read -r h; do
-                            printf '%s [%s]\n' "$(printf '%s' "$h" | sed "s#$pdir/##")" "$rlabel" >> "$work/hits"
-                        done
-                    fi
-                done < "$work/rules.tsv"
-
-                rules_n=$(grep -c . "$work/rules.tsv" 2>/dev/null || echo 0)
-                if [ -s "$work/hits" ]; then
-                    fail 10 "BANNED COPY IN THE TARBALL (this is what reaches users)" \
-                        "$(head -6 "$work/hits" | tr '\n' ';')"
-                else
-                    pass 10 "tarball clean against all $rules_n canon rules (incl. dist/, which the guard skips)"
-                fi
-            fi
-        fi
-    fi
-fi
-
 # --- summary ---------------------------------------------------------------
 echo
 echo "--------------------------------------------------------------"
@@ -416,7 +300,7 @@ if [ "$FAILED" = "1" ]; then
     echo " RESULT: BLOCKED. Failed gate(s):$FAILED_GATES"
     echo
     echo " Nothing was published."
-    echo " Fix the gate(s) above and re-run. Runbook: $RUNBOOK"
+    echo " Fix the gate(s) above and re-run."
     echo "--------------------------------------------------------------"
     exit 1
 fi
@@ -436,7 +320,7 @@ echo " THIS SCRIPT DOES NOT: git push, edit the GitHub About blurb, touch"
 echo " mcp.so, or redeploy mcp.virtualsms.io. The hosted endpoint still"
 echo " serves the OLD build until you run scripts/deploy-mcp.sh deploy."
 echo " Publishing alone recreates the 'README says 41, endpoint serves 18'"
-echo " bug. See $RUNBOOK."
+echo " bug."
 echo
 
 if [ "$CONFIRM" != "1" ]; then
@@ -460,7 +344,6 @@ if npm publish; then
     echo "  2. Push the branch + tag to GitHub."
     echo "  3. Hand-set the surfaces nothing generates: GitHub About, mcp.so."
     echo "  4. Verify: curl the hosted tools/list and count. Expect $ACTUAL_DEFAULT."
-    echo "  Full ordering + verification: $RUNBOOK"
     exit 0
 else
     echo

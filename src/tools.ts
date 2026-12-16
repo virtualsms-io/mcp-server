@@ -1195,7 +1195,7 @@ export const TOOL_DEFINITIONS = [
   // every service that already received an SMS. None of that is settled policy,
   // and none of it is documented anywhere a customer can read. Publishing it on
   // the default tool surface would hand an undocumented fee to every API user.
-  // Ungate only after the refund-strategy call lands. See VSMS-486.
+  // Ungate only after the refund-strategy decision lands.
   {
     name: 'virtualsms_release_rental',
     title: 'Release Rental Early',
@@ -2346,7 +2346,7 @@ export async function handleCheckNumber(
 
 // The session-drive endpoints don't exist on every deployed VirtualSMS host
 // yet (feature-flagged server-side). Surface a clean generic message instead
-// of a raw 404/503. Never leak the upstream supplier name in the error text.
+// of a raw 404/503.
 function isSessionsUnavailableError(err: unknown): boolean {
   const message = (err as Error)?.message ?? '';
   // Beta-gate signals only: endpoint missing (404), feature flag off (503), or
