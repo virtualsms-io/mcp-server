@@ -69,7 +69,7 @@ describe('virtualsms_retry_order (handleRetryOrder)', () => {
   it('error path: unknown order_id maps to a clean Error, not a crash', async () => {
     const client = freshClient();
     await expect(
-      handleRetryOrder(client, RetryOrderInput.parse({ order_id: 'does-not-exist' })),
+      handleRetryOrder(client, RetryOrderInput.parse({ order_id: '00000000-0000-4000-8000-000000000999' })),
     ).rejects.toThrow(/not found|does-not-exist/i);
   });
 });
@@ -84,7 +84,7 @@ describe('virtualsms_cancel_order (handleCancelOrder) — money-moving, cooldown
     // (120s), so a fake with an already-past cancel_available_at exercises
     // the handler's success branch deterministically and fast.
     const order: Order = {
-      order_id: 'ord-1',
+      order_id: '00000000-0000-4000-8000-000000000001',
       phone_number: '+15551234567',
       status: 'waiting',
       cancel_available_at: new Date(Date.now() - 1000).toISOString(),
@@ -95,7 +95,7 @@ describe('virtualsms_cancel_order (handleCancelOrder) — money-moving, cooldown
     };
     const result = await handleCancelOrder(
       fakeClient as IVirtualSMSClient,
-      CancelOrderInput.parse({ order_id: 'ord-1' }),
+      CancelOrderInput.parse({ order_id: '00000000-0000-4000-8000-000000000001' }),
     );
     const payload = result.structuredContent as Record<string, unknown>;
     expect(payload.success).toBe(true);
@@ -126,7 +126,7 @@ describe('virtualsms_cancel_order (handleCancelOrder) — money-moving, cooldown
       },
     };
     await expect(
-      handleCancelOrder(fakeClient as IVirtualSMSClient, CancelOrderInput.parse({ order_id: 'nope' })),
+      handleCancelOrder(fakeClient as IVirtualSMSClient, CancelOrderInput.parse({ order_id: '00000000-0000-4000-8000-000000000998' })),
     ).rejects.toThrow(/not found/i);
   });
 });
@@ -138,7 +138,7 @@ describe('virtualsms_swap_number (handleSwapNumber) — cooldown-gated', () => {
 
   it('happy path: swaps once past the cooldown window', async () => {
     const order: Order = {
-      order_id: 'ord-2',
+      order_id: '00000000-0000-4000-8000-000000000002',
       phone_number: '+15551234567',
       status: 'waiting',
       swap_available_at: new Date(Date.now() - 1000).toISOString(),
@@ -150,7 +150,7 @@ describe('virtualsms_swap_number (handleSwapNumber) — cooldown-gated', () => {
     };
     const result = await handleSwapNumber(
       fakeClient as IVirtualSMSClient,
-      SwapNumberInput.parse({ order_id: 'ord-2' }),
+      SwapNumberInput.parse({ order_id: '00000000-0000-4000-8000-000000000002' }),
     );
     const payload = result.structuredContent as Record<string, unknown>;
     expect(payload.phone_number).toBe('+15559999999');
@@ -168,7 +168,7 @@ describe('virtualsms_swap_number (handleSwapNumber) — cooldown-gated', () => {
       },
     };
     await expect(
-      handleSwapNumber(fakeClient as IVirtualSMSClient, SwapNumberInput.parse({ order_id: 'ord-3' })),
+      handleSwapNumber(fakeClient as IVirtualSMSClient, SwapNumberInput.parse({ order_id: '00000000-0000-4000-8000-000000000003' })),
     ).rejects.toThrow(/backend unavailable/i);
   });
 });

@@ -62,7 +62,7 @@ function mockedClient(route: Route): { client: VirtualSMSClient; requests: Recor
 
 const BASE_ORDER = {
   success: true,
-  order_id: 'ord-1',
+  order_id: '00000000-0000-4000-8000-000000000001',
   phone_number: '+447700900123',
   service: 'tg',
   country: 'GB',
@@ -227,7 +227,7 @@ describe('Behaviour 4: route refusals reach the agent with the server message', 
             data: { code: 'no_priority_replacement', error: 'No Priority replacement is available.', standard_available: true, standard_price: 0.42, credit: 0.78 },
           },
     );
-    const err = await handleSwapNumber(client, SwapNumberInput.parse({ order_id: 'ord-1' })).then(
+    const err = await handleSwapNumber(client, SwapNumberInput.parse({ order_id: '00000000-0000-4000-8000-000000000001' })).then(
       () => {
         throw new Error('expected a rejection');
       },
@@ -244,8 +244,8 @@ describe('Behaviour 4: route refusals reach the agent with the server message', 
         ? { status: 200, data: { ...BASE_ORDER, swap_available_at: '2000-01-01T00:00:00Z' } }
         : { status: 200, data: { ...BASE_ORDER, selected_tier: 'standard', route: 'standard', credit: 0.78 } },
     );
-    await handleSwapNumber(client, SwapNumberInput.parse({ order_id: 'ord-1' }));
-    await handleSwapNumber(client, SwapNumberInput.parse({ order_id: 'ord-1', accept_standard: true, standard_price: 0.42 }));
+    await handleSwapNumber(client, SwapNumberInput.parse({ order_id: '00000000-0000-4000-8000-000000000001' }));
+    await handleSwapNumber(client, SwapNumberInput.parse({ order_id: '00000000-0000-4000-8000-000000000001', accept_standard: true, standard_price: 0.42 }));
     const posts = requests.filter((r) => r.method === 'post');
     expect(posts[0].data).toBeUndefined();
     expect(JSON.parse(posts[1].data ?? '{}')).toEqual({ accept_standard: true, standard_price: 0.42 });
@@ -264,13 +264,13 @@ describe('route is shown on order reads', () => {
   it('get_order, get_sms and list_orders show route; get_order shows swap_allowed', async () => {
     const { client } = mockedClient((req) =>
       req.url === '/api/v1/customer/orders'
-        ? { status: 200, data: { orders: [{ id: 'ord-1', phone_number: '+447700900123', status: 'waiting', route: 'priority' }] } }
+        ? { status: 200, data: { orders: [{ id: '00000000-0000-4000-8000-000000000001', phone_number: '+447700900123', status: 'waiting', route: 'priority' }] } }
         : { status: 200, data: { ...BASE_ORDER, price: 1.2, route: 'priority', swap_allowed: true } },
     );
-    const order = payload(await handleGetOrder(client, GetOrderInput.parse({ order_id: 'ord-1' })));
+    const order = payload(await handleGetOrder(client, GetOrderInput.parse({ order_id: '00000000-0000-4000-8000-000000000001' })));
     expect(order.route).toBe('priority');
     expect(order.swap_allowed).toBe(true);
-    const sms = payload(await handleGetSms(client, GetSmsInput.parse({ order_id: 'ord-1' })));
+    const sms = payload(await handleGetSms(client, GetSmsInput.parse({ order_id: '00000000-0000-4000-8000-000000000001' })));
     expect(sms.route).toBe('priority');
     const list = payload(await handleActiveOrders(client, ActiveOrdersInput.parse({})));
     expect((list.orders as Array<Record<string, unknown>>)[0].route).toBe('priority');
@@ -345,16 +345,16 @@ describe('tool outputs use only documented public field names', () => {
     const { client } = mockedClient((req) => {
       if (req.url === '/api/v1/price') return { status: 200, data: { price: 0.42, priority_price: 1.2, priority_available: true } };
       if (req.url === '/api/v1/catalog/countries') return { status: 200, data: { countries: [{ id: 'GB', name: 'United Kingdom', price: 0.42, availability: 'in_stock' }] } };
-      if (req.url === '/api/v1/customer/orders') return { status: 200, data: { orders: [{ id: 'ord-1', status: 'waiting', route: 'priority' }] } };
+      if (req.url === '/api/v1/customer/orders') return { status: 200, data: { orders: [{ id: '00000000-0000-4000-8000-000000000001', status: 'waiting', route: 'priority' }] } };
       return { status: 200, data: { ...BASE_ORDER, price: 1.2, route: 'priority', requested_route: 'priority', fell_back: false, swap_allowed: true, swap_available_at: '2000-01-01T00:00:00Z' } };
     });
     const texts = [
       (await handleCreateOrder(client, CreateOrderInput.parse({ service: 'tg', country: 'GB', route: 'priority' }))).content[0].text,
       (await handleCheckPrice(client, GetPriceInput.parse({ service: 'tg', country: 'GB' }))).content[0].text,
-      (await handleGetOrder(client, GetOrderInput.parse({ order_id: 'ord-1' }))).content[0].text,
-      (await handleGetSms(client, GetSmsInput.parse({ order_id: 'ord-1' }))).content[0].text,
+      (await handleGetOrder(client, GetOrderInput.parse({ order_id: '00000000-0000-4000-8000-000000000001' }))).content[0].text,
+      (await handleGetSms(client, GetSmsInput.parse({ order_id: '00000000-0000-4000-8000-000000000001' }))).content[0].text,
       (await handleActiveOrders(client, ActiveOrdersInput.parse({}))).content[0].text,
-      (await handleSwapNumber(client, SwapNumberInput.parse({ order_id: 'ord-1' }))).content[0].text,
+      (await handleSwapNumber(client, SwapNumberInput.parse({ order_id: '00000000-0000-4000-8000-000000000001' }))).content[0].text,
       (await handleFindCheapest(client, FindCheapestInput.parse({ service: 'tg' }))).content[0].text,
     ];
     for (const text of texts) {

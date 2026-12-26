@@ -14,6 +14,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `examples/` directory with three runnable, copy-pasteable examples (balance check, end-to-end SMS verification, Claude Desktop config).
 - README sections: CI status badge, Demo / Screenshots, Production / Status, links to `SECURITY.md`, `CHANGELOG.md`, and `examples/`.
 
+## [1.4.1] - 2026-12-26
+
+### Changed
+- Tools that take an `order_id`, `proxy_id`, `rental_id` or `session_id` now require the ID exactly as the API returned it (a UUID) and refuse anything else with a clear message, without sending a request.
+- Sandbox mode returns IDs in the same UUID format as the live API.
+
+### Fixed
+- Stricter handling of IDs when building API requests.
+
 ## [1.4.0] - 2026-12-02
 
 ### Added
