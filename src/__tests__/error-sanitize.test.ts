@@ -15,8 +15,8 @@ describe('sanitizeErrorMessage', () => {
   });
 
   it('redacts a Windows absolute file path', () => {
-    const clean = sanitizeErrorMessage(String.raw`ENOENT: C:\Users\baran\secret\config.json not found`);
-    expect(clean).not.toContain('baran');
+    const clean = sanitizeErrorMessage(String.raw`ENOENT: C:\Users\someone\secret\config.json not found`);
+    expect(clean).not.toContain('someone');
     expect(clean).toContain('[path]');
   });
 

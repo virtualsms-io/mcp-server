@@ -79,7 +79,7 @@ describe('virtualsms_create_rental (handleCreateRental)', () => {
 describe('virtualsms_extend_rental (handleExtendRental)', () => {
   it('rejects bad input: missing fields', () => {
     expect(ExtendRentalInput.safeParse({}).success).toBe(false);
-    expect(ExtendRentalInput.safeParse({ rental_id: 'r1' }).success).toBe(false);
+    expect(ExtendRentalInput.safeParse({ rental_id: '00000000-0000-4000-8000-000000000005' }).success).toBe(false);
   });
 
   it('happy path: extends an existing rental against the mock backend', async () => {
@@ -97,7 +97,7 @@ describe('virtualsms_extend_rental (handleExtendRental)', () => {
   it('error path: unknown rental_id maps to a clean Error, not a crash', async () => {
     const client = freshClient();
     await expect(
-      handleExtendRental(client, ExtendRentalInput.parse({ rental_id: 'does-not-exist', duration_hours: 24 })),
+      handleExtendRental(client, ExtendRentalInput.parse({ rental_id: '00000000-0000-4000-8000-000000000999', duration_hours: 24 })),
     ).rejects.toThrow(/not found|does-not-exist/i);
   });
 });
@@ -124,7 +124,7 @@ describe('virtualsms_cancel_rental (handleCancelRental)', () => {
       },
     };
     await expect(
-      handleCancelRental(failingClient as IVirtualSMSClient, CancelRentalInput.parse({ rental_id: 'r1' })),
+      handleCancelRental(failingClient as IVirtualSMSClient, CancelRentalInput.parse({ rental_id: '00000000-0000-4000-8000-000000000005' })),
     ).rejects.toThrow(/not found/i);
   });
 });
@@ -147,7 +147,7 @@ describe('virtualsms_release_rental (handleReleaseRental)', () => {
   it('error path: unknown rental_id maps to a clean Error, not a crash', async () => {
     const client = freshClient();
     await expect(
-      handleReleaseRental(client, ReleaseRentalInput.parse({ rental_id: 'does-not-exist' })),
+      handleReleaseRental(client, ReleaseRentalInput.parse({ rental_id: '00000000-0000-4000-8000-000000000999' })),
     ).rejects.toThrow(/not found|does-not-exist/i);
   });
 });

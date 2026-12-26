@@ -401,9 +401,9 @@ Served only when `VIRTUALSMS_ENABLE_SESSIONS` is set to `1`, `true` or `yes`. No
 
 ```
 create_order(service: "telegram", country: "US")
-→ {order_id: "abc123", phone_number: "+14155552671", status: "pending"}
+→ {order_id: "3f2b8c1e-9d47-4a6b-8e21-5c0f7a9b1d34", phone_number: "+14155552671", status: "pending"}
 
-wait_for_sms(order_id: "abc123", timeout_seconds: 180)
+wait_for_sms(order_id: "3f2b8c1e-9d47-4a6b-8e21-5c0f7a9b1d34", timeout_seconds: 180)
 → {success: true, code: "12345", delivery_method: "websocket", elapsed_seconds: 8}
 ```
 
@@ -414,14 +414,14 @@ find_cheapest(service: "telegram", limit: 3)
 → {cheapest_options: [{country: "PK", price_usd: 0.05, ...}]}
 
 create_order(service: "telegram", country: "PK")
-wait_for_sms(order_id: "abc123")
+wait_for_sms(order_id: "3f2b8c1e-9d47-4a6b-8e21-5c0f7a9b1d34")
 ```
 
 ### Number not receiving? Swap it
 
 ```
-swap_number(order_id: "abc123")
-→ {order_id: "def456", phone_number: "+628...", status: "waiting"}
+swap_number(order_id: "3f2b8c1e-9d47-4a6b-8e21-5c0f7a9b1d34")
+→ {order_id: "7a1d0e52-4c3b-4f8e-9b60-2e8d6f1c5a90", phone_number: "+628...", status: "waiting"}
 ```
 
 ### Rent a number for a month
@@ -431,7 +431,7 @@ rentals_available(tier: "full_access")
 → countries holding local SIM stock, each with its own duration and price list
 
 create_rental(tier: "full_access", country: "FR", duration_hours: 720)
-→ {rental_id: "rnt_1", phone_number: "+33...", expires_in_days: 30}
+→ {rental_id: "b84c6d2f-1e95-4d37-a2f8-6c3e9b05d714", phone_number: "+33...", expires_in_days: 30}
 ```
 
 Stock is per country and per tier, so discover first and rent second. `rentals_available(tier: "platform")` covers a different, service-locked catalogue.
@@ -441,7 +441,7 @@ Stock is per country and per tier, so discover first and rent second. `rentals_a
 ```
 list_proxy_catalog()
 buy_proxy(pool_type: "residential", gb: 1, country_code: "GB")
-generate_proxy_endpoint(proxy_id: "px_1", country_code: "GB", protocol: "socks5")
+generate_proxy_endpoint(proxy_id: "c51f7e3a-8b26-4e90-9d4c-0a7b2f6e8135", country_code: "GB", protocol: "socks5")
 ```
 
 ---
@@ -560,8 +560,8 @@ If your session is interrupted mid-verification:
 
 1. **Restart the MCP server.**
 2. **List active orders:** `list_orders(status: "pending")`
-3. **Check for codes:** `get_sms(order_id: "abc123")`
-4. **Cancel if not needed:** `cancel_order(order_id: "abc123")`
+3. **Check for codes:** `get_sms(order_id: "3f2b8c1e-9d47-4a6b-8e21-5c0f7a9b1d34")`
+4. **Cancel if not needed:** `cancel_order(order_id: "3f2b8c1e-9d47-4a6b-8e21-5c0f7a9b1d34")`
 
 `wait_for_sms` always returns `order_id`, even on timeout, so you can recover.
 

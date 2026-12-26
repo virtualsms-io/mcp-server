@@ -597,6 +597,20 @@ export function buildProxyEndpointResult(
   };
 }
 
+/**
+ * Builds a request path from a fixed route and the IDs that go into it. Each ID
+ * is encoded so it always stays one path segment.
+ */
+function apiPath(route: TemplateStringsArray, ...ids: string[]): string {
+  return route.reduce((path, part, i) => {
+    const id = ids[i - 1];
+    if (typeof id !== 'string' || id === '' || id === '.' || id === '..') {
+      throw new Error('Invalid ID: use the ID exactly as the API returned it.');
+    }
+    return path + encodeURIComponent(id) + part;
+  });
+}
+
 export class VirtualSMSClient implements IVirtualSMSClient {
   private http: AxiosInstance;
   private apiKey?: string;
@@ -616,6 +630,11 @@ export class VirtualSMSClient implements IVirtualSMSClient {
 
     // Add auth header if API key is set
     this.http.interceptors.request.use((config) => {
+      // The URL that will really be requested must be the route we asked for.
+      const basePath = new URL(baseUrl).pathname.replace(/\/$/, '');
+      if (new URL(this.http.getUri(config)).pathname !== basePath + config.url) {
+        throw new Error('Request path does not match the intended API route.');
+      }
       if (this.apiKey) {
         config.headers['X-API-Key'] = this.apiKey;
       }
@@ -750,7 +769,7 @@ export class VirtualSMSClient implements IVirtualSMSClient {
     const res = await this.http.get('/api/v1/catalog/countries', {
       params: { service },
     });
-    // API returns: {countries: [{id:"AT", name:"Austria", price:0.27, availability:"in_stock", count:9240, ...}], success:true}
+    // API returns: {countries: [{id:"AT", name:"Austria", price:0.27, availability:"in_stock", count, ...}], success:true}
     // `availability` is the authoritative stock band; `count` is a legacy
     // fallback the backend is phasing out. See src/stock.ts.
     const raw: Array<Record<string, unknown>> = Array.isArray(res.data?.countries)
@@ -838,7 +857,7 @@ export class VirtualSMSClient implements IVirtualSMSClient {
 
   async getOrder(orderId: string): Promise<Order> {
     this.requireApiKey();
-    const res = await this.http.get(`/api/v1/customer/order/${orderId}`);
+    const res = await this.http.get(apiPath`/api/v1/customer/order/${orderId}`);
     return res.data as Order;
   }
 
@@ -850,14 +869,14 @@ export class VirtualSMSClient implements IVirtualSMSClient {
     if (options?.standard_price !== undefined) body.standard_price = options.standard_price;
     // No options: post with no body, exactly as before.
     const res = Object.keys(body).length > 0
-      ? await this.http.post(`/api/v1/customer/swap/${orderId}`, body)
-      : await this.http.post(`/api/v1/customer/swap/${orderId}`);
+      ? await this.http.post(apiPath`/api/v1/customer/swap/${orderId}`, body)
+      : await this.http.post(apiPath`/api/v1/customer/swap/${orderId}`);
     return res.data as Order;
   }
 
   async cancelOrder(orderId: string): Promise<CancelResult> {
     this.requireApiKey();
-    const res = await this.http.post(`/api/v1/customer/cancel/${orderId}`);
+    const res = await this.http.post(apiPath`/api/v1/customer/cancel/${orderId}`);
     return res.data as CancelResult;
   }
 
@@ -953,13 +972,13 @@ export class VirtualSMSClient implements IVirtualSMSClient {
   async rotateProxy(proxyId: string, port?: number): Promise<ProxyRotateResult> {
     this.requireApiKey();
     const body = typeof port === 'number' ? { port } : {};
-    const res = await this.http.post(`/api/v1/proxies/${proxyId}/rotate`, body);
+    const res = await this.http.post(apiPath`/api/v1/proxies/${proxyId}/rotate`, body);
     return res.data as ProxyRotateResult;
   }
 
   async getProxyUsage(proxyId: string): Promise<ProxyUsage> {
     this.requireApiKey();
-    const res = await this.http.get(`/api/v1/proxies/${proxyId}/usage`);
+    const res = await this.http.get(apiPath`/api/v1/proxies/${proxyId}/usage`);
     const d = (res.data ?? {}) as Record<string, unknown>;
     return {
       gb_used: Number(d.gb_used ?? 0),
@@ -971,7 +990,7 @@ export class VirtualSMSClient implements IVirtualSMSClient {
 
   async getProxyUsageHistory(proxyId: string, range?: '7d' | '30d'): Promise<ProxyUsageHistoryResult> {
     this.requireApiKey();
-    const res = await this.http.get(`/api/v1/proxies/${proxyId}/usage-history`, {
+    const res = await this.http.get(apiPath`/api/v1/proxies/${proxyId}/usage-history`, {
       params: range ? { range } : undefined,
     });
     const d = (res.data ?? {}) as Record<string, unknown>;
@@ -1007,7 +1026,7 @@ export class VirtualSMSClient implements IVirtualSMSClient {
     asns?: number[];
   }): Promise<ProxyTargetingResult> {
     this.requireApiKey();
-    const res = await this.http.post(`/api/v1/proxies/${proxyId}/targeting`, {
+    const res = await this.http.post(apiPath`/api/v1/proxies/${proxyId}/targeting`, {
       country_code: params.countryCode,
       cities: params.cities,
       asns: params.asns,
@@ -1033,7 +1052,7 @@ export class VirtualSMSClient implements IVirtualSMSClient {
     protocol?: 'http' | 'socks5';
   }): Promise<ProxyTestResult> {
     this.requireApiKey();
-    const res = await this.http.post(`/api/v1/proxies/${proxyId}/test`, {
+    const res = await this.http.post(apiPath`/api/v1/proxies/${proxyId}/test`, {
       country: params.country,
       session: params.session,
       protocol: params.protocol,
@@ -1133,7 +1152,7 @@ export class VirtualSMSClient implements IVirtualSMSClient {
     targetUrl?: string,
   ): Promise<BrowserSessionResult> {
     this.requireApiKey();
-    const res = await this.http.post(`/api/v1/browser-sessions/${sessionId}/prep`, {
+    const res = await this.http.post(apiPath`/api/v1/browser-sessions/${sessionId}/prep`, {
       preset,
       targetUrl,
     });
@@ -1143,7 +1162,7 @@ export class VirtualSMSClient implements IVirtualSMSClient {
 
   async stopBrowserSession(sessionId: string): Promise<BrowserSessionResult> {
     this.requireApiKey();
-    const res = await this.http.post(`/api/v1/browser-sessions/${sessionId}/stop`, {});
+    const res = await this.http.post(apiPath`/api/v1/browser-sessions/${sessionId}/stop`, {});
     const data = res.data as { session?: BrowserSessionResult };
     return data.session ?? (res.data as BrowserSessionResult);
   }
@@ -1151,14 +1170,14 @@ export class VirtualSMSClient implements IVirtualSMSClient {
   /** Drive an existing (owned) session's address bar to a URL. Runs async server-side, returns 202 immediately. */
   async navigateBrowserSession(sessionId: string, url: string): Promise<NavigateSessionResult> {
     this.requireApiKey();
-    const res = await this.http.post(`/api/v1/browser-sessions/${sessionId}/navigate`, { url });
+    const res = await this.http.post(apiPath`/api/v1/browser-sessions/${sessionId}/navigate`, { url });
     return res.data as NavigateSessionResult;
   }
 
   /** Session detail incl. our own proxied viewer_url (never the raw upstream debug URL). */
   async getBrowserSession(sessionId: string): Promise<BrowserSessionResult> {
     this.requireApiKey();
-    const res = await this.http.get(`/api/v1/browser-sessions/${sessionId}`);
+    const res = await this.http.get(apiPath`/api/v1/browser-sessions/${sessionId}`);
     const data = res.data as { session?: BrowserSessionResult };
     return data.session ?? (res.data as BrowserSessionResult);
   }
@@ -1303,7 +1322,7 @@ export class VirtualSMSClient implements IVirtualSMSClient {
 
   async extendRental(rentalId: string, durationHours: number): Promise<RentalActionResult> {
     this.requireApiKey();
-    const res = await this.http.post(`/api/v1/rentals/${rentalId}/extend`, {
+    const res = await this.http.post(apiPath`/api/v1/rentals/${rentalId}/extend`, {
       duration_hours: durationHours,
     });
     return res.data as RentalActionResult;
@@ -1312,7 +1331,7 @@ export class VirtualSMSClient implements IVirtualSMSClient {
   /** Full refund: only eligible within 20 minutes of purchase and 0 SMS received. Any provider. */
   async cancelRental(rentalId: string): Promise<RentalActionResult> {
     this.requireApiKey();
-    const res = await this.http.post(`/api/v1/rentals/${rentalId}/cancel`, {});
+    const res = await this.http.post(apiPath`/api/v1/rentals/${rentalId}/cancel`, {});
     return res.data as RentalActionResult;
   }
 
@@ -1325,7 +1344,7 @@ export class VirtualSMSClient implements IVirtualSMSClient {
    */
   async releaseRental(rentalId: string): Promise<RentalActionResult> {
     this.requireApiKey();
-    const res = await this.http.post(`/api/v1/rentals/${rentalId}/release`, {});
+    const res = await this.http.post(apiPath`/api/v1/rentals/${rentalId}/release`, {});
     return res.data as RentalActionResult;
   }
 
@@ -1334,7 +1353,7 @@ export class VirtualSMSClient implements IVirtualSMSClient {
   /** Ask the current provider to resend the SMS to the SAME number (not a new number; see swapNumber for that). */
   async retryOrder(orderId: string): Promise<RetryOrderResult> {
     this.requireApiKey();
-    const res = await this.http.post(`/api/v1/orders/${orderId}/retry`, {});
+    const res = await this.http.post(apiPath`/api/v1/orders/${orderId}/retry`, {});
     return res.data as RetryOrderResult;
   }
 

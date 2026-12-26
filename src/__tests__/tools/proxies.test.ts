@@ -61,8 +61,8 @@ describe('virtualsms_rotate_proxy (handleRotateProxy)', () => {
   });
 
   it('rejects bad input: non-positive port', () => {
-    expect(RotateProxyInput.safeParse({ proxy_id: 'p1', port: 0 }).success).toBe(false);
-    expect(RotateProxyInput.safeParse({ proxy_id: 'p1', port: -1 }).success).toBe(false);
+    expect(RotateProxyInput.safeParse({ proxy_id: '00000000-0000-4000-8000-000000000004', port: 0 }).success).toBe(false);
+    expect(RotateProxyInput.safeParse({ proxy_id: '00000000-0000-4000-8000-000000000004', port: -1 }).success).toBe(false);
   });
 
   it('happy path: rotates an existing proxy against the mock backend', async () => {
@@ -76,7 +76,7 @@ describe('virtualsms_rotate_proxy (handleRotateProxy)', () => {
   it('error path: unknown proxy_id maps to a clean Error, not a crash', async () => {
     const client = freshClient();
     await expect(
-      handleRotateProxy(client, RotateProxyInput.parse({ proxy_id: 'does-not-exist' })),
+      handleRotateProxy(client, RotateProxyInput.parse({ proxy_id: '00000000-0000-4000-8000-000000000999' })),
     ).rejects.toThrow(/not found|does-not-exist/i);
   });
 });

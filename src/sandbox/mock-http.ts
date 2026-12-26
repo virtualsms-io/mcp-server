@@ -87,6 +87,13 @@ interface MockRentalState extends Rental {
 
 interface MockProxyState extends ProxyListItem {}
 
+const SANDBOX_ID_KINDS = { order: '1', proxy: '2', rental: '3', session: '4' };
+
+/** Predictable IDs in the same UUID format the live API uses. */
+function sandboxId(kind: keyof typeof SANDBOX_ID_KINDS, seq: number): string {
+  return `0000000${SANDBOX_ID_KINDS[kind]}-0000-4000-8000-${String(seq).padStart(12, '0')}`;
+}
+
 export class MockVirtualSMSClient implements IVirtualSMSClient {
   private readonly baseUrl: string;
   private readonly orders = new Map<string, MockOrderState>();
@@ -222,7 +229,7 @@ export class MockVirtualSMSClient implements IVirtualSMSClient {
 
   async createOrder(service: string, country: string, options?: CreateOrderOptions): Promise<Order> {
     this.orderSeq++;
-    const orderId = `sandbox-order-${String(this.orderSeq).padStart(4, '0')}`;
+    const orderId = sandboxId('order', this.orderSeq);
     const phoneNumber = `+1555${String(1000000 + this.orderSeq).slice(-7)}`;
     const price = MOCK_PRICE_TABLE[country.toUpperCase()] ?? 0.5;
     this.balanceUsd = Math.round((this.balanceUsd - price) * 100) / 100;
@@ -338,7 +345,7 @@ export class MockVirtualSMSClient implements IVirtualSMSClient {
     idempotency_key?: string;
   }): Promise<ProxyPurchaseResult> {
     this.proxySeq++;
-    const proxyId = `sandbox-proxy-${String(this.proxySeq).padStart(4, '0')}`;
+    const proxyId = sandboxId('proxy', this.proxySeq);
     const countryCode = (params.country_code ?? 'us').toUpperCase();
     const pricePerGb = params.pool_type === 'residential' ? 4.5 : 0.8;
     const price = Math.round(pricePerGb * params.gb * 100) / 100;
@@ -491,7 +498,7 @@ export class MockVirtualSMSClient implements IVirtualSMSClient {
     mode?: 'attach' | 'fresh';
   }): Promise<BrowserSessionResult> {
     this.sessionSeq++;
-    const id = `sandbox-session-${String(this.sessionSeq).padStart(4, '0')}`;
+    const id = sandboxId('session', this.sessionSeq);
     const session: BrowserSessionResult = {
       id,
       status: 'running',
@@ -620,7 +627,7 @@ export class MockVirtualSMSClient implements IVirtualSMSClient {
     autoRenew?: boolean,
   ): CreateRentalResult {
     this.rentalSeq++;
-    const rentalId = `sandbox-rental-${String(this.rentalSeq).padStart(4, '0')}`;
+    const rentalId = sandboxId('rental', this.rentalSeq);
     const phoneNumber = `+1555${String(2000000 + this.rentalSeq).slice(-7)}`;
     const price = tier === 'platform' ? 3.5 : 3.5 * (durationHours / 24);
     this.balanceUsd = Math.round((this.balanceUsd - price) * 100) / 100;

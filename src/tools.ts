@@ -10,6 +10,9 @@ import { catalogStockBand, isCatalogInStock } from './stock.js';
 
 // ─── Input Schemas ───────────────────────────────────────────────────────────
 
+/** Order, proxy, rental and browser session IDs are all UUIDs. */
+const idInput = () => z.string().uuid('must be the ID exactly as the API returned it (a UUID)');
+
 export const GetPriceInput = z.object({
   service: z.string().describe('Service code (e.g. "telegram", "whatsapp", "google")'),
   country: z.string().describe('Country ISO code (e.g. "US", "GB", "RU") or country name'),
@@ -27,15 +30,15 @@ export const CreateOrderInput = z.object({
 });
 
 export const GetSmsInput = z.object({
-  order_id: z.string().describe('Order ID returned from create_order'),
+  order_id: idInput().describe('Order ID returned from create_order'),
 });
 
 export const CancelOrderInput = z.object({
-  order_id: z.string().describe('Order ID to cancel'),
+  order_id: idInput().describe('Order ID to cancel'),
 });
 
 export const SwapNumberInput = z.object({
-  order_id: z.string().describe('Order ID to swap. Must be in waiting/created status with no SMS received'),
+  order_id: idInput().describe('Order ID to swap. Must be in waiting/created status with no SMS received'),
   accept_standard: z.boolean().optional()
     .describe('Priority orders only: set true to switch to a Standard number when no Priority replacement is available.'),
   standard_price: z.number().positive().optional()
@@ -43,7 +46,7 @@ export const SwapNumberInput = z.object({
 });
 
 export const WaitForSmsInput = z.object({
-  order_id: z.string().describe('Existing order ID returned from create_order. The tool waits for SMS on this order.'),
+  order_id: idInput().describe('Existing order ID returned from create_order. The tool waits for SMS on this order.'),
   timeout_seconds: z.number()
     .int()
     .min(5)
@@ -66,7 +69,7 @@ export const ActiveOrdersInput = z.object({
 });
 
 export const GetOrderInput = z.object({
-  order_id: z.string().describe('Order ID to retrieve full details for'),
+  order_id: idInput().describe('Order ID to retrieve full details for'),
 });
 
 export const OrderHistoryInput = z.object({
@@ -102,28 +105,28 @@ export const BuyProxyInput = z.object({
 });
 
 export const RotateProxyInput = z.object({
-  proxy_id: z.string().describe('Proxy ID returned by list_proxies or buy_proxy'),
+  proxy_id: idInput().describe('Proxy ID returned by list_proxies or buy_proxy'),
   port: z.number().int().positive().optional().describe('Optional proxy port (defaults to rotating HTTP port)'),
 });
 
 export const GetProxyUsageInput = z.object({
-  proxy_id: z.string().describe('Proxy ID returned by list_proxies or buy_proxy'),
+  proxy_id: idInput().describe('Proxy ID returned by list_proxies or buy_proxy'),
 });
 
 export const GetProxyUsageHistoryInput = z.object({
-  proxy_id: z.string().describe('Proxy ID returned by list_proxies or buy_proxy'),
+  proxy_id: idInput().describe('Proxy ID returned by list_proxies or buy_proxy'),
   range: z.enum(['7d', '30d']).optional().describe('History window (default: 7d)'),
 });
 
 export const SetProxyTargetingInput = z.object({
-  proxy_id: z.string().describe('Proxy ID returned by list_proxies or buy_proxy'),
+  proxy_id: idInput().describe('Proxy ID returned by list_proxies or buy_proxy'),
   country_code: z.string().describe('ISO-2 country code (required: sets the default targeting country)'),
   cities: z.array(z.string()).optional().describe('Optional city slugs to persist as default targeting. Triggers 2x GB billing on non-premium pools (free on residential_premium).'),
   asns: z.array(z.number().int()).optional().describe('Optional ASN numbers to persist as default targeting. Triggers 2x GB billing on non-premium pools (free on residential_premium).'),
 });
 
 export const TestProxyInput = z.object({
-  proxy_id: z.string().describe('Proxy ID returned by list_proxies or buy_proxy'),
+  proxy_id: idInput().describe('Proxy ID returned by list_proxies or buy_proxy'),
   country: z.string().describe('ISO-2 country code to test the exit IP through (e.g. "us", "gb")'),
   session: z.enum(['rotating', 'sticky']).optional().describe('Connection session type (default: rotating). Sticky holds one exit IP for ~30 min.'),
   protocol: z.enum(['http', 'socks5']).optional().describe('Protocol to test (default: http)'),
@@ -136,7 +139,7 @@ export const ListProxyLocationsInput = z.object({
 });
 
 export const GenerateProxyEndpointInput = z.object({
-  proxy_id: z.string().describe('Proxy ID returned by list_proxies or buy_proxy. Its login/password/host are reused, nothing new is purchased'),
+  proxy_id: idInput().describe('Proxy ID returned by list_proxies or buy_proxy. Its login/password/host are reused, nothing new is purchased'),
   country_code: z.string().describe('ISO-2 country to target (e.g. "us", "gb"). Required before any sub-country refinement'),
   target_by: z.enum(['country', 'state', 'city', 'zip', 'asn']).optional().describe('Refinement level (default: country). state/city/zip/asn trigger 2x GB billing on non-premium pools, free on residential_premium.'),
   location_code: z.string().optional().describe('Location value matching target_by (e.g. a city slug, state slug, ZIP, or ASN number). Required when target_by is not "country"'),
@@ -162,16 +165,16 @@ export const StartManualRegistrationSessionInput = z.object({
 // ─── Session-drive tools (gated behind VIRTUALSMS_ENABLE_SESSIONS) ───────────
 
 export const StopSessionInput = z.object({
-  session_id: z.string().describe('Browser session ID to stop'),
+  session_id: idInput().describe('Browser session ID to stop'),
 });
 
 export const NavigateSessionInput = z.object({
-  session_id: z.string().describe('Active browser session ID to navigate'),
+  session_id: idInput().describe('Active browser session ID to navigate'),
   url: z.string().describe('URL to navigate the session to'),
 });
 
 export const SessionViewerInput = z.object({
-  session_id: z.string().describe('Browser session ID to get the live viewer URL for'),
+  session_id: idInput().describe('Browser session ID to get the live viewer URL for'),
 });
 
 // ─── Rentals input schemas ────────────────────────────────────────────────────
@@ -216,24 +219,24 @@ export const ListRentalsInput = z.object({
 });
 
 export const GetRentalInput = z.object({
-  rental_id: z.string().describe('Rental ID to retrieve'),
+  rental_id: idInput().describe('Rental ID to retrieve'),
 });
 
 export const ExtendRentalInput = z.object({
-  rental_id: z.string().describe('Rental ID to extend'),
+  rental_id: idInput().describe('Rental ID to extend'),
   duration_hours: z.number().int().describe('Additional duration in hours to add'),
 });
 
 export const CancelRentalInput = z.object({
-  rental_id: z.string().describe('Rental ID to cancel. Full refund, only eligible within 20 minutes of purchase and before any SMS is received. Works for either tier.'),
+  rental_id: idInput().describe('Rental ID to cancel. Full refund, only eligible within 20 minutes of purchase and before any SMS is received. Works for either tier.'),
 });
 
 export const ReleaseRentalInput = z.object({
-  rental_id: z.string().describe('Rental ID to release early. Full Access (local) tier only, partial refund, requires a 2-hour minimum hold since purchase'),
+  rental_id: idInput().describe('Rental ID to release early. Full Access (local) tier only, partial refund, requires a 2-hour minimum hold since purchase'),
 });
 
 export const RetryOrderInput = z.object({
-  order_id: z.string().describe('Order ID to request a fresh SMS resend on (same phone number; use swap_number instead for a new number)'),
+  order_id: idInput().describe('Order ID to request a fresh SMS resend on (same phone number; use swap_number instead for a new number)'),
 });
 
 export const CheckNumberInput = z.object({
