@@ -14,7 +14,7 @@ SMS verification: find the service and country, check the price, create an order
 Rentals (two tiers):
 - Full Access: local SIM inventory, usable for any service, longer durations.
 - Platform: sourced via our global supplier network, locked to one chosen service, short durations.
-Both tiers carry the same refund terms: cancel for a full refund within 20 minutes of purchase and before the first SMS arrives. After that a rental runs to its natural expiry.
+Both tiers carry the same refund terms: cancel for a full refund within 20 minutes of purchase and before the first SMS arrives. After that a rental runs to its natural expiry. Some US Full Access rentals are non-refundable once purchased.
 List availability and pricing before creating a rental. Extend an active rental if you need more time, or cancel it while it is still refundable.
 
 Proxies: list the catalog, buy a proxy, and rotate it for a new IP when needed.

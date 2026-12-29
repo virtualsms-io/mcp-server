@@ -268,7 +268,7 @@ mcpServers:
 
 ### Does this work with ChatGPT?
 
-Yes, via ChatGPT's Developer Mode. Open Settings, turn on Developer mode, then add `https://mcp.virtualsms.io/mcp` as a custom connector (Plus, Pro, Business, Enterprise and Edu plans; not available on the free tier). Setup is a URL paste rather than a config file, so it differs from the client setups above. ChatGPT only connects to remote MCP servers over SSE or streaming HTTP, so use the hosted endpoint, not the local stdio command. The [REST API](https://virtualsms.io/docs) is still there if you would rather build a custom GPT or Action instead.
+Not by address alone. A ChatGPT custom server signs in with OAuth or not at all, so it cannot send your API key, and the hosted endpoint rejects requests without one. Use [Codex](#codex-openai-codex-cli), which can send the key. The [REST API](https://virtualsms.io/docs) is still there if you would rather build a custom GPT or Action instead.
 
 ---
 
@@ -331,7 +331,7 @@ Keep a number by the day instead of buying a single verification. Two tiers:
 
 Stock, durations and pricing all differ per tier and per country, so call `rentals_available` before committing to either. An active rental can be extended with `extend_rental` at the current catalog price, in the same durations its tier allows.
 
-Both tiers carry the same refund terms: cancel for a full refund within 20 minutes of purchase and before the first SMS arrives. Platform cancels are additionally subject to a 2 minute minimum hold, so a cancel inside the first 2 minutes is rejected and has to be retried.
+Both tiers carry the same refund terms: cancel for a full refund within 20 minutes of purchase and before the first SMS arrives. Platform cancels are additionally subject to a 2 minute minimum hold, so a cancel inside the first 2 minutes is rejected and has to be retried. Some US Full Access rentals are non-refundable once purchased.
 
 | Tool | Auth | Description |
 |---|---|---|
@@ -343,7 +343,7 @@ Both tiers carry the same refund terms: cancel for a full refund within 20 minut
 | `list_rentals` | Yes | Your rentals across both tiers, filterable by status |
 | `get_rental` | Yes | Full detail for one rental: tier, number, service lock, status, expiry, SMS |
 | `extend_rental` | Yes | Extend an active rental. Charges the current catalog price |
-| `cancel_rental` | Yes | Full refund, within 20 minutes of purchase and before any SMS |
+| `cancel_rental` | Yes | Full refund, within 20 minutes of purchase and before any SMS. Some US Full Access rentals are non-refundable once purchased. |
 
 </details>
 
@@ -488,7 +488,7 @@ Honest answers, so you do not waste an afternoon:
 
 ### Can Claude or Cursor receive SMS verification codes?
 
-Yes, through this server. Claude Code, Claude Desktop, Cursor, Windsurf, Cline, Zed, Continue.dev, Codex, OpenClaw and Hermes are all MCP clients, and each one is a config paste away (see [Client setup](#client-setup)). Once installed, "buy a Telegram number and wait for the code" is a request the agent can carry out end to end. ChatGPT can reach it too, through Developer Mode custom connectors (see [Does this work with ChatGPT?](#does-this-work-with-chatgpt)), or through the [REST API](https://virtualsms.io/docs) if you would rather not enable Developer Mode.
+Yes, through this server. Claude Code, Claude Desktop, Cursor, Windsurf, Cline, Zed, Continue.dev, Codex, OpenClaw and Hermes are all MCP clients, and each one is a config paste away (see [Client setup](#client-setup)). Once installed, "buy a Telegram number and wait for the code" is a request the agent can carry out end to end. ChatGPT cannot connect by address alone (see [Does this work with ChatGPT?](#does-this-work-with-chatgpt)).
 
 ### How do AI agents receive OTP codes automatically?
 

@@ -4,12 +4,14 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { IVirtualSMSClient } from '../../client.js';
+import { SERVER_INSTRUCTIONS } from '../../instructions.js';
 import { MockVirtualSMSClient } from '../../sandbox/mock-http.js';
 import {
   CancelRentalInput,
   CreateRentalInput,
   ExtendRentalInput,
   ReleaseRentalInput,
+  TOOL_DEFINITIONS,
   handleCancelRental,
   handleCreateRental,
   handleExtendRental,
@@ -103,6 +105,18 @@ describe('virtualsms_extend_rental (handleExtendRental)', () => {
 });
 
 describe('virtualsms_cancel_rental (handleCancelRental)', () => {
+  it('refund texts name the US exception', () => {
+    const texts = [
+      CancelRentalInput.shape.rental_id.description,
+      CreateRentalInput.shape.tier.description,
+      ...['virtualsms_cancel_rental', 'virtualsms_create_rental'].map(
+        (name) => TOOL_DEFINITIONS.find((t) => t.name === name)?.description,
+      ),
+      SERVER_INSTRUCTIONS,
+    ];
+    for (const text of texts) expect(text).toContain('Some US Full Access rentals are non-refundable once purchased.');
+  });
+
   it('rejects bad input: missing rental_id', () => {
     expect(CancelRentalInput.safeParse({}).success).toBe(false);
   });
