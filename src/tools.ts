@@ -207,7 +207,7 @@ export const RentalsPriceInput = z.object({
 });
 
 export const CreateRentalInput = z.object({
-  tier: z.enum(['full_access', 'platform']).describe('full_access = local SIM, any service. platform = our global supplier network, one service per number. Both tiers: full refund within 20 minutes of purchase and before the first SMS.'),
+  tier: z.enum(['full_access', 'platform']).describe('full_access = local SIM, any service. platform = our global supplier network, one service per number. Both tiers: full refund within 20 minutes of purchase and before the first SMS. Some US Full Access rentals are non-refundable once purchased.'),
   country: z.string().describe('ISO-2 country code (e.g. "DE")'),
   duration_hours: z.number().int().describe('Duration in hours. full_access: only the durations rentals_available lists for that specific country are purchasable (typically 24/168/720); any other value is rejected. platform: 24, 72, or 168 only.'),
   service: z.string().optional().describe('Service code. Required for platform tier and for full_access "service" sub-type; omit for full_access "full" (any-service) rentals'),
@@ -228,7 +228,7 @@ export const ExtendRentalInput = z.object({
 });
 
 export const CancelRentalInput = z.object({
-  rental_id: idInput().describe('Rental ID to cancel. Full refund, only eligible within 20 minutes of purchase and before any SMS is received. Works for either tier.'),
+  rental_id: idInput().describe('Rental ID to cancel. Full refund, only eligible within 20 minutes of purchase and before any SMS is received. Works for either tier. Some US Full Access rentals are non-refundable once purchased.'),
 });
 
 export const ReleaseRentalInput = z.object({
@@ -1122,7 +1122,7 @@ export const TOOL_DEFINITIONS = [
       'Rent a phone number for an extended period (as opposed to a one-off number via create_order). Two tiers: ' +
       '"full_access" = local SIM inventory, works across ANY service on that number. "platform" = sourced via our ' +
       'global supplier network, locked to ONE chosen service, durations 1/3/7 days only. Both tiers carry the same ' +
-      'refund terms: a full refund within 20 minutes of purchase and before the first SMS arrives. Check ' +
+      'refund terms: a full refund within 20 minutes of purchase and before the first SMS arrives. Some US Full Access rentals are non-refundable once purchased. Check ' +
       'rentals_available and rentals_price/rentals_pricing first to confirm country/service/duration and cost.',
     inputSchema: {
       type: 'object' as const,
@@ -1184,7 +1184,7 @@ export const TOOL_DEFINITIONS = [
     title: 'Cancel Rental',
     description:
       'Cancel a rental for a full refund. Only eligible within 20 minutes of purchase AND before any SMS has been ' +
-      'received. Works for either tier. Past that window a rental runs to its natural expiry.',
+      'received. Works for either tier. Past that window a rental runs to its natural expiry. Some US Full Access rentals are non-refundable once purchased.',
     inputSchema: {
       type: 'object' as const,
       properties: { rental_id: { type: 'string', description: 'Rental ID to cancel' } },
